@@ -23,59 +23,91 @@ function send(res, status, body, type = "application/json; charset=utf-8") {
 }
 
 function getInstagramHtml(username) {
-  return new Promise((resolve, reject) => {
-    let finished = false;
-    let data = "";
+  const hosts = ["www.instagram.com", "instagram.com"];
 
-    const finish = (error, result) => {
-      if (finished) return;
-      finished = true;
-      clearTimeout(deadline);
-      if (error) reject(error);
-      else resolve(result);
-    };
+  function requestHost(hostname) {
+    return new Promise((resolve, reject) => {
+      let data = "";
+      let finished = false;
 
-    const req = https.get({
-      hostname: "www.instagram.com",
-      path: `/${encodeURIComponent(username)}/`,
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
-        "Accept": "text/html,application/xhtml+xml",
-        "Accept-Language": "en-US,en;q=0.9",
-        "Accept-Encoding": "identity"
-      }
-    }, (response) => {
-      if (response.statusCode !== 200) {
-  console.log("Instagram redirect/status:", response.statusCode);
-  console.log("Instagram Location:", response.headers.location);
-  response.resume();
-  return finish(
-    new Error(`Instagram returned HTTP ${response.statusCode}`)
-  );
-}
+      const finish = (error, result) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(deadline);
 
-      response.setEncoding("utf8");
+        if (error) reject(error);
+        else resolve(result);
+      };
 
-      response.on("data", chunk => {
-        data += chunk;
-
-        if (data.length > 3000000) {
-          response.destroy();
-          finish(new Error("Instagram response too large"));
+      const req = https.get({
+        hostname,
+        path: `/${encodeURIComponent(username)}/?__a=1&__d=dis`,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
+          "Accept": "text/html,application/json",
+          "Accept-Language": "en-US,en;q=0.9",
+          "Accept-Encoding": "identity"
         }
+      }, (response) => {
+        if (response.statusCode !== 200) {
+          const status = response.statusCode;
+          const location = response.headers.location;
+
+          console.log("Instagram status:", status);
+          console.log("Instagram Location:", location || "none");
+
+          response.resume();
+
+          return finish(
+            new Error(`Instagram returned HTTP ${status}`)
+          );
+        }
+
+        response.setEncoding("utf8");
+
+        response.on("data", chunk => {
+          data += chunk;
+
+          if (data.length > 3000000) {
+            req.destroy();
+            finish(new Error("Instagram response too large"));
+          }
+        });
+
+        response.on("end", () => finish(null, data));
+        response.on("error", error => finish(error));
       });
 
-      response.on("end", () => finish(null, data));
-      response.on("error", error => finish(error));
+      req.on("error", error => finish(error));
+
+      const deadline = setTimeout(() => {
+        req.destroy();
+        finish(new Error("Instagram request exceeded 8 seconds"));
+      }, 8000);
     });
+  }
 
-    req.on("error", error => finish(error));
+  return (async () => {
+    let lastError;
 
-    const deadline = setTimeout(() => {
-      req.destroy();
-      finish(new Error("Instagram request exceeded 8 seconds"));
-    }, 8000);
-  });
+    for (const hostname of hosts) {
+      try {
+        console.log(`Trying Instagram host: ${hostname}`);
+        return await requestHost(hostname);
+      } catch (error) {
+        lastError = error;
+        console.log(`${hostname} failed: ${error.message}`);
+
+        // Login redirects and access restrictions are not bypassed.
+        if (error.message.includes("HTTP 302") ||
+            error.message.includes("HTTP 301")) {
+          break;
+        }
+      }
+    }
+
+    throw lastError || new Error("Instagram could not be accessed");
+  })();
 }
 
 function extractUid(html) {
@@ -89,16 +121,24 @@ function extractUid(html) {
 
   for (const pattern of patterns) {
     const match = html.match(pattern);
-    if (match && /^\d+$/.test(match[1])) return match[1];
+
+    if (match && /^\d+$/.test(match[1])) {
+      return match[1];
+    }
   }
 
   return null;
 }
 
 const server = http.createServer(async (req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
+  const url = new URL(
+    req.url,
+    `http://${req.headers.host || "localhost"}`
+  );
 
-  console.log(`[${new Date().toISOString()}] ${req.method} ${url.pathname}`);
+  console.log(
+    `[${new Date().toISOString()}] ${req.method} ${url.pathname}`
+  );
 
   if (url.pathname === "/api/health") {
     return send(res, 200, {
@@ -139,7 +179,10 @@ const server = http.createServer(async (req, res) => {
 
       console.log(`UID lookup successful: ${username}`);
 
-      return send(res, 200, { username, uid });
+      return send(res, 200, {
+        username,
+        uid
+      });
 
     } catch (error) {
       console.error(`UID lookup failed: ${error.message}`);
@@ -156,13 +199,23 @@ const server = http.createServer(async (req, res) => {
 
   const filePath = path.resolve(ROOT, requested);
 
-  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
-    return send(res, 403, { error: "Forbidden" });
+  if (
+    filePath !== ROOT &&
+    !filePath.startsWith(ROOT + path.sep)
+  ) {
+    return send(res, 403, {
+      error: "Forbidden"
+    });
   }
 
   fs.readFile(filePath, (error, content) => {
     if (error) {
-      return send(res, 404, "Not found", "text/plain; charset=utf-8");
+      return send(
+        res,
+        404,
+        "Not found",
+        "text/plain; charset=utf-8"
+      );
     }
 
     const ext = path.extname(filePath);
@@ -173,10 +226,17 @@ const server = http.createServer(async (req, res) => {
       ".js": "text/javascript; charset=utf-8"
     };
 
-    send(res, 200, content, types[ext] || "application/octet-stream");
+    send(
+      res,
+      200,
+      content,
+      types[ext] || "application/octet-stream"
+    );
   });
 });
 
 server.listen(PORT, () => {
-  console.log(`Instagram UID Converter running on port ${PORT}`);
+  console.log(
+    `Instagram UID Converter running on port ${PORT}`
+  );
 });
