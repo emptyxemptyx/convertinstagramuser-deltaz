@@ -1,0 +1,68 @@
+* { box-sizing: border-box; }
+:root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+body {
+  margin: 0; min-height: 100vh; color: #f7f2ff;
+  background: radial-gradient(ellipse at 15% 8%, rgba(112, 49, 172, .23), transparent 38%),
+              radial-gradient(ellipse at 90% 90%, rgba(72, 37, 133, .2), transparent 36%), #0b0912;
+  display: grid; place-items: center; padding: 24px;
+}
+.page { width: min(100%, 540px); }
+.app-card {
+  padding: 28px; border: 1px solid rgba(173, 126, 220, .2); border-radius: 24px;
+  background: linear-gradient(145deg, rgba(31, 23, 44, .98), rgba(19, 14, 29, .98));
+  box-shadow: 0 24px 80px rgba(0,0,0,.45), inset 0 1px rgba(255,255,255,.035);
+}
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.instagram-icon {
+  width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 13px;
+  background: linear-gradient(135deg, #a34be5, #6532b5 55%, #3b57b9);
+  box-shadow: 0 7px 22px rgba(133, 59, 206, .28);
+}
+.instagram-icon svg { width: 23px; fill: none; stroke: white; stroke-width: 1.8; }
+.instagram-icon .dot { fill: white; stroke: none; }
+.brand-name { font-size: 15px; font-weight: 650; letter-spacing: -.2px; white-space: nowrap; }
+.version {
+  flex: 0 0 auto; padding: 7px 11px; border: 1px solid rgba(90, 210, 150, .24); border-radius: 999px;
+  background: rgba(36, 150, 93, .12); color: #8ee5b5; font-size: 12px; font-weight: 700;
+}
+.intro { margin: 31px 0 15px; color: #b6a8c7; font-size: 14px; }
+.lookup {
+  padding: 19px; border: 1px solid #49335f; border-radius: 17px; background: rgba(10, 7, 16, .72);
+}
+label { display: block; margin-bottom: 10px; color: #c7b8d8; font-size: 13px; font-weight: 600; }
+.input-wrap { display: flex; align-items: center; gap: 9px; padding: 0 13px; border: 1px solid #3a2b4d; border-radius: 11px; background: #120e1a; }
+.input-wrap:focus-within { border-color: #9860d2; box-shadow: 0 0 0 3px rgba(152,96,210,.12); }
+.at { color: #9276ad; font-weight: 700; }
+input { width: 100%; min-width: 0; height: 47px; border: 0; outline: 0; background: transparent; color: #fff; font: inherit; font-size: 14px; }
+input::placeholder { color: #786b87; }
+button { font: inherit; cursor: pointer; }
+#search-button {
+  display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 47px; margin-top: 14px;
+  border: 0; border-radius: 11px; color: white; font-size: 14px; font-weight: 700;
+  background: linear-gradient(100deg, #7138b6, #9850d7); box-shadow: 0 8px 22px rgba(119, 58, 184, .24);
+  transition: filter .15s, transform .15s;
+}
+#search-button:hover { filter: brightness(1.12); }
+#search-button:active { transform: translateY(1px); }
+#search-button:disabled { opacity: .65; cursor: wait; }
+#search-button svg, .copy-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.result { margin-top: 18px; padding: 18px; border: 1px solid rgba(148, 94, 194, .3); border-radius: 15px; background: #21172e; }
+.result h2 { margin: 0 0 7px; font-size: 14px; }
+.result-username { margin: 0 0 13px; color: #b9a9cc; font-size: 12px; }
+.uid-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#uid-value { font-size: clamp(23px, 6vw, 30px); letter-spacing: .7px; overflow-wrap: anywhere; }
+.copy-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 12px; border: 1px solid #604879; border-radius: 10px; background: #2c203b; color: #eee4fa; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.copy-button:hover { background: #3a294e; }
+.status { min-height: 18px; margin: 13px 2px 0; color: #c3a9df; font-size: 12px; line-height: 1.5; }
+.status.error { color: #ff9aab; }
+.hidden { display: none; }
+@media (max-width: 480px) {
+  body { padding: 14px; }
+  .app-card { padding: 20px; border-radius: 20px; }
+  .brand-name { font-size: 13px; }
+  .instagram-icon { width: 38px; height: 38px; flex-basis: 38px; }
+  .lookup { padding: 15px; }
+  .uid-row { align-items: flex-start; flex-direction: column; }
+  .copy-button { width: 100%; }
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0912">
+  <title>Instagram UID Converter</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="page">
+    <section class="app-card">
+      <header class="topbar">
+        <div class="brand">
+          <div class="instagram-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" role="img">
+              <rect x="3" y="3" width="18" height="18" rx="5"></rect>
+              <circle cx="12" cy="12" r="4"></circle>
+              <circle class="dot" cx="17.5" cy="6.7" r="1"></circle>
+            </svg>
+          </div>
+          <span class="brand-name">Instagram UID Converter</span>
+        </div>
+        <span class="version">D to 1.0</span>
+      </header>
+
+      <p class="intro">Masukkan username Instagram</p>
+
+      <form id="lookup-form" class="lookup">
+        <label for="username">Instagram Username</label>
+        <div class="input-wrap">
+          <span class="at">@</span>
+          <input id="username" name="username" type="text" placeholder="Masukkan username..." maxlength="30" autocomplete="off" required>
+        </div>
+        <button id="search-button" type="submit">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg>
+          <span>Cari User ID</span>
+        </button>
+      </form>
+
+      <section id="result" class="result hidden" aria-live="polite">
+        <h2>Hasil Pencarian</h2>
+        <p id="result-username" class="result-username"></p>
+        <div class="uid-row">
+          <strong id="uid-value"></strong>
+          <button id="copy-button" class="copy-button" type="button" aria-label="Salin UID">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg>
+            <span>Salin UID</span>
+          </button>
+        </div>
+      </section>
+
+      <p id="status" class="status" role="status"></p>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>
