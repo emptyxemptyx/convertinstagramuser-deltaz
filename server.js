@@ -9,42 +9,70 @@ const PORT = process.env.PORT || 3000;
 const ROOT = path.join(__dirname, "public");
 
 function send(res, status, body, type = "application/json; charset=utf-8") {
+  if (res.headersSent || res.destroyed) return;
+
   res.writeHead(status, {
     "Content-Type": type,
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "no-store"
   });
-  res.end(type.startsWith("application/json") ? JSON.stringify(body) : body);
+
+  res.end(
+    type.startsWith("application/json") ? JSON.stringify(body) : body
+  );
 }
 
 function getInstagramHtml(username) {
   return new Promise((resolve, reject) => {
+    let finished = false;
+    let data = "";
+
+    const finish = (error, result) => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(deadline);
+      if (error) reject(error);
+      else resolve(result);
+    };
+
     const req = https.get({
       hostname: "www.instagram.com",
       path: `/${encodeURIComponent(username)}/`,
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml",
-        "Accept-Language": "en-US,en;q=0.9"
-      },
-      timeout: 12000
+        "Accept-Language": "en-US,en;q=0.9",
+        "Accept-Encoding": "identity"
+      }
     }, (response) => {
-      let data = "";
+      if (response.statusCode !== 200) {
+        response.resume();
+        return finish(
+          new Error(`Instagram returned HTTP ${response.statusCode}`)
+        );
+      }
+
       response.setEncoding("utf8");
+
       response.on("data", chunk => {
         data += chunk;
-        if (data.length > 3000000) req.destroy();
-      });
-      response.on("end", () => {
-        if (response.statusCode !== 200) {
-          reject(new Error(`Instagram returned HTTP ${response.statusCode}`));
-          return;
+
+        if (data.length > 3000000) {
+          response.destroy();
+          finish(new Error("Instagram response too large"));
         }
-        resolve(data);
       });
+
+      response.on("end", () => finish(null, data));
+      response.on("error", error => finish(error));
     });
-    req.on("timeout", () => req.destroy(new Error("Request timed out")));
-    req.on("error", reject);
+
+    req.on("error", error => finish(error));
+
+    const deadline = setTimeout(() => {
+      req.destroy();
+      finish(new Error("Instagram request exceeded 8 seconds"));
+    }, 8000);
   });
 }
 
@@ -61,6 +89,7 @@ function extractUid(html) {
     const match = html.match(pattern);
     if (match && /^\d+$/.test(match[1])) return match[1];
   }
+
   return null;
 }
 
@@ -70,10 +99,6 @@ const server = http.createServer(async (req, res) => {
   console.log(`[${new Date().toISOString()}] ${req.method} ${url.pathname}`);
 
   if (url.pathname === "/api/health") {
-    if (req.method === "HEAD") {
-      res.writeHead(200);
-      return res.end();
-    }
     return send(res, 200, {
       ok: true,
       service: "Instagram UID Converter"
@@ -81,10 +106,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === "/api/uid" && req.method === "HEAD") {
-    res.writeHead(200, {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store"
-    });
+    res.writeHead(200);
     return res.end();
   }
 
@@ -100,22 +122,28 @@ const server = http.createServer(async (req, res) => {
     }
 
     try {
+      console.log(`Starting Instagram lookup: ${username}`);
+
       const html = await getInstagramHtml(username);
       const uid = extractUid(html);
 
       if (!uid) {
+        console.log(`UID not found for ${username}`);
+
         return send(res, 404, {
           error: "UID tidak ditemukan. Instagram mungkin membatasi akses atau mengubah struktur halaman."
         });
       }
 
+      console.log(`UID lookup successful: ${username}`);
+
       return send(res, 200, { username, uid });
+
     } catch (error) {
+      console.error(`UID lookup failed: ${error.message}`);
+
       return send(res, 502, {
-        error: "Tidak dapat mengambil profil Instagram saat ini. Coba lagi nanti.",
-        detail: process.env.NODE_ENV === "development"
-          ? error.message
-          : undefined
+        error: "Instagram tidak dapat diakses saat ini. Silakan coba lagi nanti."
       });
     }
   }
@@ -124,9 +152,9 @@ const server = http.createServer(async (req, res) => {
     ? "index.html"
     : url.pathname.replace(/^\/+/, "");
 
-  const filePath = path.normalize(path.join(ROOT, requested));
+  const filePath = path.resolve(ROOT, requested);
 
-  if (!filePath.startsWith(ROOT)) {
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     return send(res, 403, { error: "Forbidden" });
   }
 
@@ -136,6 +164,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     const ext = path.extname(filePath);
+
     const types = {
       ".html": "text/html; charset=utf-8",
       ".css": "text/css; charset=utf-8",
