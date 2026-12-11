@@ -1,3 +1,4 @@
+
 const http = require("http");
 const https = require("https");
 const fs = require("fs");
@@ -32,7 +33,7 @@ function getInstagramHtml(username) {
       response.setEncoding("utf8");
       response.on("data", chunk => {
         data += chunk;
-        if (data.length > 3_000_000) req.destroy();
+        if (data.length > 3000000) req.destroy();
       });
       response.on("end", () => {
         if (response.statusCode !== 200) {
@@ -55,6 +56,7 @@ function extractUid(html) {
     /"pk"\s*:\s*"(\d+)"/,
     /"profile_id"\s*:\s*"(\d+)"/
   ];
+
   for (const pattern of patterns) {
     const match = html.match(pattern);
     if (match && /^\d+$/.test(match[1])) return match[1];
@@ -68,42 +70,82 @@ const server = http.createServer(async (req, res) => {
   console.log(`[${new Date().toISOString()}] ${req.method} ${url.pathname}`);
 
   if (url.pathname === "/api/health") {
-    return send(res, 200, { ok: true, service: "Instagram UID Converter" });
+    if (req.method === "HEAD") {
+      res.writeHead(200);
+      return res.end();
+    }
+    return send(res, 200, {
+      ok: true,
+      service: "Instagram UID Converter"
+    });
   }
 
-  if (url.pathname === "/api/uid") {
-    const username = (url.searchParams.get("username") || "").trim().replace(/^@/, "");
+  if (url.pathname === "/api/uid" && req.method === "HEAD") {
+    res.writeHead(200, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store"
+    });
+    return res.end();
+  }
+
+  if (url.pathname === "/api/uid" && req.method === "GET") {
+    const username = (url.searchParams.get("username") || "")
+      .trim()
+      .replace(/^@/, "");
+
     if (!/^[a-zA-Z0-9._]{1,30}$/.test(username)) {
-      return send(res, 400, { error: "Masukkan username Instagram yang valid." });
+      return send(res, 400, {
+        error: "Masukkan username Instagram yang valid."
+      });
     }
 
     try {
       const html = await getInstagramHtml(username);
       const uid = extractUid(html);
+
       if (!uid) {
         return send(res, 404, {
           error: "UID tidak ditemukan. Instagram mungkin membatasi akses atau mengubah struktur halaman."
         });
       }
+
       return send(res, 200, { username, uid });
     } catch (error) {
       return send(res, 502, {
         error: "Tidak dapat mengambil profil Instagram saat ini. Coba lagi nanti.",
-        detail: process.env.NODE_ENV === "development" ? error.message : undefined
+        detail: process.env.NODE_ENV === "development"
+          ? error.message
+          : undefined
       });
     }
   }
 
-  const requested = url.pathname === "/" ? "index.html" : url.pathname.replace(/^\/+/, "");
+  const requested = url.pathname === "/"
+    ? "index.html"
+    : url.pathname.replace(/^\/+/, "");
+
   const filePath = path.normalize(path.join(ROOT, requested));
-  if (!filePath.startsWith(ROOT)) return send(res, 403, { error: "Forbidden" });
+
+  if (!filePath.startsWith(ROOT)) {
+    return send(res, 403, { error: "Forbidden" });
+  }
 
   fs.readFile(filePath, (error, content) => {
-    if (error) return send(res, 404, "Not found", "text/plain; charset=utf-8");
+    if (error) {
+      return send(res, 404, "Not found", "text/plain; charset=utf-8");
+    }
+
     const ext = path.extname(filePath);
-    const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8" };
+    const types = {
+      ".html": "text/html; charset=utf-8",
+      ".css": "text/css; charset=utf-8",
+      ".js": "text/javascript; charset=utf-8"
+    };
+
     send(res, 200, content, types[ext] || "application/octet-stream");
   });
 });
 
-server.listen(PORT, () => console.log(`Instagram UID Converter running on port ${PORT}`));
+server.listen(PORT, () => {
+  console.log(`Instagram UID Converter running on port ${PORT}`);
+});
