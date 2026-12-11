@@ -46,11 +46,13 @@ function getInstagramHtml(username) {
       }
     }, (response) => {
       if (response.statusCode !== 200) {
-        response.resume();
-        return finish(
-          new Error(`Instagram returned HTTP ${response.statusCode}`)
-        );
-      }
+  console.log("Instagram redirect/status:", response.statusCode);
+  console.log("Instagram Location:", response.headers.location);
+  response.resume();
+  return finish(
+    new Error(`Instagram returned HTTP ${response.statusCode}`)
+  );
+}
 
       response.setEncoding("utf8");
 
